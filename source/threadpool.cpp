@@ -26,10 +26,27 @@ void ThreadPool::setTaskQueMaxThreshHold(size_t threshhold)
     task_que_maxSize_threshhold = threshhold;
 }
 
-//提交任务
+//提交任务 指向用户传来的一个继承自task的任务。这里sp指向基类
 void ThreadPool::submitTask(std::shared_ptr<Task> sp)
 {
+    //获取 🔒 得到锁 才能访问临界区
+    std::unique_lock<std::mutex> lock(task_que_mutex);
 
+    //线程的通信 等待 看看任务队列满了没
+    // while (task_que.size() == task_que_maxSize_threshhold)
+    // {
+    //     not_full.wait(lock);
+    // }
+    //当前线程休眠的同时，释放当前线程持有的互斥锁；等到线程被唤醒后，再重新获取互斥锁
+    not_full.wait(lock,[&]()->bool 
+        {return task_que.size() < task_que_maxSize_threshhold;}
+    );
+
+    //有空余就放入任务队列中
+    task_que.emplace(sp);
+    task_size++;
+    //因为放入了任务 任务队列肯定不空了 notEmpty上通知
+    not_empty.notify_all();
 }
 
 //设置模式
@@ -55,8 +72,9 @@ void ThreadPool::start(size_t num)
         //列表里面是   Thread*类型 ,这里 创建线程需要 func 也就是绑定的threadFunc里面分配的函数
         //创建的时候要让Thread拿到线程函数 才能执行
         //std::bind：它将函数指针和对象实例绑定在一起，生成一个可调用对象（Functor）
-        threads_.emplace_back(new Thread(std::bind(&ThreadPool::threadFunc,this)));
-
+        auto ptr = std::make_unique<Thread>(std::bind(&ThreadPool::threadFunc,this));
+        //unique需要移动转移所有权 他删掉了拷贝构造和 =
+        threads_.emplace_back(std::move(ptr));
 
     }
     //启动

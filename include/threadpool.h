@@ -79,7 +79,8 @@ private:
     void threadFunc();
 
 private:
-    std::vector<Thread*> threads_;      //池子里的线程列表
+    std::vector<std::unique_ptr<Thread>> threads_;      //池子里的线程列表
+
     size_t init_thread_size;            //初始线程数量
     size_t max_thread_size;             
 
