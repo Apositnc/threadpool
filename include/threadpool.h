@@ -6,6 +6,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
+#include <functional>
 #include <queue>
 #include <vector>
 #include <memory>
@@ -33,7 +34,18 @@ enum class PoolMode
 class Thread
 {
 public:
+    //std::function<void()> 抹平不同可调用对象的类型差异，统一转换为标准的 C 风格调用接口。
+    using ThreadFunc = std::function<void()>;
+
+    //线程构造 创建一个线程对象时，必须塞一个干活的任务 func
+    Thread(ThreadFunc func);
+    //线程析构
+    ~Thread();
+    //启动线程
     void start();
+
+private:
+    ThreadFunc func_;
 };
 
 //线程池
