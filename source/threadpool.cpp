@@ -1,6 +1,9 @@
 #include "threadpool.h"
+#include <chrono>
 #include <cstddef>
+#include <memory>
 #include <ostream>
+#include <shared_mutex>
 #include <thread>
 #include <functional>
 #include <iostream>
@@ -37,10 +40,24 @@ void ThreadPool::submitTask(std::shared_ptr<Task> sp)
     // {
     //     not_full.wait(lock);
     // }
+
+    //如果产生了阻塞 应该设置最长等待时间  wait wait_for(固定时间) wait_until(等到一个时间点)
     //当前线程休眠的同时，释放当前线程持有的互斥锁；等到线程被唤醒后，再重新获取互斥锁
-    not_full.wait(lock,[&]()->bool 
-        {return task_que.size() < task_que_maxSize_threshhold;}
-    );
+    //因为唤醒不会被撤销 所以这里除了需要lock 还要用lambda判断是否队列已满
+    // not_full.wait(lock,[&]()->bool 
+    //     {return task_que.size() < task_que_maxSize_threshhold;}
+    // );
+    if(!not_full.wait_for(lock,std::chrono::seconds(1),
+        [&]()->bool 
+        {   
+            return task_que.size() < task_que_maxSize_threshhold;
+        }
+    ))
+    {
+        //等待一秒依旧不满足
+        std::cerr<<"task que is full, submit task fall"<<std::endl;
+        return;
+    }
 
     //有空余就放入任务队列中
     task_que.emplace(sp);
@@ -84,11 +101,38 @@ void ThreadPool::start(size_t num)
     }
 }
 
+// 从线程池 的 任务队列取任务执行
 void ThreadPool::threadFunc()
 {
-    std::cout<<"test start"<<std::endl;
-    std::cout<<std::this_thread::get_id()<<std::endl;
-    std::cout<<"test end"<<std::endl;
+    for(;;)
+    {
+        std::shared_ptr<Task> task;
+        {
+            //先获取锁
+            std::unique_lock<std::mutex> lock(task_que_mutex);
+            //等待notempty
+            not_empty.wait(lock,[&]()->bool{return task_que.size()>0;});
+            //取出任务来执行
+            task = task_que.front();
+            task_que.pop();
+            task_size--;
+            
+            if(task_que.size()>0)
+            {
+                not_empty.notify_all();
+            }
+
+            //notfull      而且锁lock应该提前释放掉  造一个作用域
+            not_full.notify_all();
+        }
+
+        //当前线程负责执行这个任务
+        if (task != nullptr) {
+            task->run();
+        }
+        
+        
+    }
 }
 
 
@@ -111,8 +155,6 @@ void Thread::start()
     std::thread t(func_);//线程对象t 线程函数func_
     t.detach();             //分离线程 不能出去括号就析构线程然后导致结束线程函数
     //pthread_detach
-
-
 
 }
 

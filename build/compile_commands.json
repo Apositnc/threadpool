@@ -1,0 +1,14 @@
+[
+{
+  "directory": "/home/user1/thread_pool/build",
+  "command": "/usr/bin/c++  -I/home/user1/thread_pool/include -std=c++17 -o CMakeFiles/thread_pool.dir/main.cpp.o -c /home/user1/thread_pool/main.cpp",
+  "file": "/home/user1/thread_pool/main.cpp",
+  "output": "CMakeFiles/thread_pool.dir/main.cpp.o"
+},
+{
+  "directory": "/home/user1/thread_pool/build",
+  "command": "/usr/bin/c++  -I/home/user1/thread_pool/include -std=c++17 -o CMakeFiles/thread_pool.dir/source/threadpool.cpp.o -c /home/user1/thread_pool/source/threadpool.cpp",
+  "file": "/home/user1/thread_pool/source/threadpool.cpp",
+  "output": "CMakeFiles/thread_pool.dir/source/threadpool.cpp.o"
+}
+]
